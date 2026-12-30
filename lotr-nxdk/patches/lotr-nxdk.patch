@@ -1,0 +1,287 @@
+--- /tmp/lotr/lotr.h	2026-12-29 19:03:12.666044542 +0000
++++ nxdk-port/lotr.h	2026-12-29 19:05:41.307104391 +0000
+@@ -59,7 +59,9 @@
+ /* #define FULLSCREEN */
+ 
+ /* Scaling factor for the screen */
+-#ifdef HAVE_LIBHQX
++#ifdef NXDK
++# define SCREEN_FACT 2
++#elif defined(HAVE_LIBHQX)
+ # define SCREEN_FACT 4
+ #else
+ # define SCREEN_FACT 1
+@@ -77,7 +79,10 @@
+ #  define PREFIX
+ #endif
+ 
+-#ifdef DEMO
++#ifdef NXDK
++#  define DATA_DIRECTORY "D:\\data"
++#  define SAVE_DIRECTORY "E:\\UDATA\\4c4f5452"
++#elif defined(DEMO)
+ #  if defined(WIN32)
+ #    define DATA_DIRECTORY PREFIX "/demo"
+ #  elif defined(AMIGA_OS4)
+@@ -142,7 +147,7 @@
+ #  include "pythonspot.h"
+ #endif
+ 
+-#if !defined(_MSC_VER) && !defined(HAVE_UNISTD_H)
++#if !defined(_MSC_VER) && !defined(NXDK) && !defined(HAVE_UNISTD_H)
+ #  define HAVE_UNISTD_H
+ #endif
+ 
+@@ -178,4 +183,10 @@
+ #endif
+ 
+ 
++#ifdef NXDK
++#  undef HAVE_LIBHQX
++#  undef HAVE_LIBSDL_MIXER
++#  include "compat_nxdk.h"
++#endif
++
+ #endif /* _LORD_H */
+--- /tmp/lotr/src/lotr.c	2026-12-29 19:03:12.666445588 +0000
++++ nxdk-port/src/lotr.c	2026-12-29 19:05:41.878424727 +0000
+@@ -52,13 +52,23 @@
+ {
+     int game_num = 0;
+ 
++#ifdef NXDK
++    lotr_nxdk_init_storage();
++#endif
++
+     /* Check if game data is present */
+     if (!lotr_file_exists("arts.dat")) {
++#ifdef NXDK
++        lotr_nxdk_fatal_screen(
++            "Cannot find file \"arts.dat\"",
++            "Copy original LOTR game data into D:\\data\\");
++#else
+         fprintf(stderr, "Cannot find file \"arts.dat\"\n");
+         fprintf(stderr, "Please copy game data into the directory \"%s\"\n", DATA_DIRECTORY);
+ #ifdef WIN32
+         system("pause");
+ #endif
++#endif
+         exit(1);
+     }
+ 
+--- /tmp/lotr/liblotr/character.h	2026-12-29 19:03:12.661465506 +0000
++++ nxdk-port/liblotr/character.h	2026-12-29 19:05:41.910255111 +0000
+@@ -32,7 +32,11 @@
+ 
+ #include "shape.h"
+ #include <stdio.h>
++#ifdef NXDK
++#include "lotr_xml.h"
++#else
+ #include <libxml/parser.h>
++#endif
+ 
+ 
+ #define CHARACTER_UP          0
+--- /tmp/lotr/liblotr/character.c	2026-12-29 19:03:12.661421603 +0000
++++ nxdk-port/liblotr/character.c	2026-12-29 19:06:19.332334127 +0000
+@@ -38,7 +38,11 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#ifdef NXDK
++#include "lotr_xml.h"
++#else
+ #include <libxml/parser.h>
++#endif
+ 
+ 
+ #ifndef TTT
+--- /tmp/lotr/liblotr/map.h	2026-12-29 19:03:12.663972328 +0000
++++ nxdk-port/liblotr/map.h	2026-12-29 19:05:42.638912754 +0000
+@@ -32,7 +32,11 @@
+ #include "archive.h"
+ #include "character.h"
+ #include "spot.h"
++#ifdef NXDK
++#include "lotr_xml.h"
++#else
+ #include <libxml/parser.h>
++#endif
+ 
+ 
+ /* map dimens */
+--- /tmp/lotr/liblotr/map.c	2026-12-29 19:03:12.663865591 +0000
++++ nxdk-port/liblotr/map.c	2026-12-29 19:06:09.738356670 +0000
+@@ -39,7 +39,11 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#ifdef NXDK
++#include "lotr_xml.h"
++#else
+ #include <libxml/parser.h>
++#endif
+ 
+ 
+ 
+--- /tmp/lotr/liblotr/utils.h	2026-12-29 19:03:12.666016930 +0000
++++ nxdk-port/liblotr/utils.h	2026-12-29 19:06:25.613339520 +0000
+@@ -30,7 +30,11 @@
+ #define _UTILS_H
+ 
+ #include <stdio.h>
++#ifdef NXDK
++#include "lotr_xml.h"
++#else
+ #include <libxml/parser.h>
++#endif
+ 
+ 
+ #ifndef min
+@@ -90,6 +94,8 @@
+ 
+ #if defined(AMIGA_OS4) || defined(WIN32)
+ #  define random() rand()
++#elif defined(NXDK) && !defined(__GLIBC__)
++extern long random(void);
+ #endif
+ 
+ 
+--- /tmp/lotr/liblotr/utils.c	2026-12-29 19:03:12.665979637 +0000
++++ nxdk-port/liblotr/utils.c	2026-12-29 19:05:49.182593883 +0000
+@@ -33,11 +33,17 @@
+ #ifdef HAVE_UNISTD_H
+ #include <unistd.h>
+ #endif
++#ifndef NXDK
+ #include <sys/stat.h>
+ #include <sys/types.h>
++#endif
+ #include <math.h>
+ 
++#ifdef NXDK
++#define HOME_DIR_STR SAVE_DIRECTORY "\\"
++#else
+ #define HOME_DIR_STR "$HOME/.lotr/"
++#endif
+ 
+ char lotr_filename[1024];
+ 
+@@ -73,6 +79,11 @@
+ extern char *
+ lotr_homedir_filename(const char *name)
+ {
++#ifdef NXDK
++    snprintf(lotr_filename, sizeof(lotr_filename), "%s\\%s",
++             lotr_nxdk_get_save_dir(), name);
++    return lotr_filename;
++#else
+     char cwd[1024];
+ #if !defined(AMIGA_OS4) && !defined(WIN32)
+     char *home = getenv("HOME");
+@@ -111,7 +122,7 @@
+ #endif
+ 
+     return lotr_filename;
+-
++#endif
+ }
+ 
+ 
+@@ -137,8 +148,13 @@
+         exit(1);
+     }
+ 
++#ifdef NXDK
++    snprintf(lotr_filename, sizeof(lotr_filename), "%s\\%s", DATA_DIRECTORY,
++             path);
++#else
+     snprintf(lotr_filename, sizeof(lotr_filename), "%s/%s", DATA_DIRECTORY,
+              path);
++#endif
+ 
+     result = fopen(lotr_filename, mode);
+ 
+@@ -172,8 +188,13 @@
+         return 1;
+     }
+ 
++#ifdef NXDK
++    snprintf(lotr_filename, sizeof(lotr_filename), "%s\\%s", DATA_DIRECTORY,
++             path);
++#else
+     snprintf(lotr_filename, sizeof(lotr_filename), "%s/%s", DATA_DIRECTORY,
+              path);
++#endif
+ 
+     testfile = fopen(lotr_filename, "rb");
+     if (testfile != NULL) {
+@@ -337,9 +358,13 @@
+ lotr_load_prop_int(xmlNodePtr node, char *name)
+ {
+     xmlNodePtr cur;
++    xmlChar *content;
++    int result;
+     cur = lotr_get_subnode(node, (const xmlChar *)name, 1);
+-
+-    return atoi((char *)xmlNodeGetContent(cur));
++    content = xmlNodeGetContent(cur);
++    result = atoi((char *)content);
++    xmlFree(content);
++    return result;
+ }
+ 
+ 
+@@ -351,12 +376,17 @@
+ lotr_load_prop_int_default(xmlNodePtr node, char *name, int default_value)
+ {
+     xmlNodePtr cur;
++    xmlChar *content;
++    int result;
+     cur = lotr_get_subnode(node, (const xmlChar *)name, 0);
+ 
+     if (cur == NULL)
+         return default_value;
+ 
+-    return atoi((char *)xmlNodeGetContent(cur));
++    content = xmlNodeGetContent(cur);
++    result = atoi((char *)content);
++    xmlFree(content);
++    return result;
+ }
+ 
+ 
+@@ -400,6 +430,7 @@
+ 
+     }
+ 
++    xmlFree(buf);
+     return len;
+ }
+ 
+--- /tmp/lotr/liblotr/game.c	2026-12-29 19:03:12.662203964 +0000
++++ nxdk-port/liblotr/game.c	2026-12-29 19:05:50.340373426 +0000
+@@ -41,8 +41,12 @@
+ #include "utils.h"
+ #include <stdlib.h>
+ #include <string.h>
++#ifdef NXDK
++#include "lotr_xml.h"
++#else
+ #include <libxml/xmlmemory.h>
+ #include <libxml/parser.h>
++#endif
+ 
+ 
+ 
+--- /tmp/lotr/liblotr/spot.c	2026-12-29 19:03:12.665715220 +0000
++++ nxdk-port/liblotr/spot.c	2026-12-29 19:06:11.115769345 +0000
+@@ -42,6 +42,7 @@
+ #include "utils.h"
+ #include <stdlib.h>
+ #include <stdio.h>
++#include <stdarg.h>
+ #include <string.h>
+ 
+ #ifdef CD_VERSION

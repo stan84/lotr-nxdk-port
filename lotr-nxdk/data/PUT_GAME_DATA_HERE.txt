@@ -1,0 +1,4 @@
+Copy your legally owned Interplay Lord of the Rings Vol. I data files into this directory:
+arts.dat, arts.idx, arts.pal, shapes.dat, shapes.ndx, shapes.pal, snd.dat, snd.ndx, map0..map6, etc.
+
+On Original Xbox, this folder maps to D:\data\n
